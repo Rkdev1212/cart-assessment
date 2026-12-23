@@ -29,4 +29,14 @@ urlpatterns = [
         views.expire_holds_view,
         name="expire-holds",
     ),
+    re_path(
+        r"^api/models/active/?$",
+        views.active_model_view,
+        name="active-model",
+    ),
+    re_path(
+        r"^api/predictions/return-risk/?$",
+        views.predict_return_risk_view,
+        name="predict-return-risk",
+    ),
 ]

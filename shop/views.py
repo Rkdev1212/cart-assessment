@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from shop import services
+from shop import ml, services
 from shop.services import ServiceError
 
 
@@ -129,3 +129,42 @@ def expire_holds_view(request: Request) -> Response:
 
     expired = services.expire_holds(now=now)
     return Response({"expired": expired}, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@_handle_service_errors
+def active_model_view(request: Request) -> Response:
+    mv = ml.get_active_model_version()
+    return Response(
+        {
+            "version": mv.version,
+            "createdAt": _iso_utc(mv.created_at),
+            "metrics": mv.metrics,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@_handle_service_errors
+def predict_return_risk_view(request: Request) -> Response:
+    data = request.data if isinstance(request.data, dict) else {}
+    raw_created_at = data.get("createdAt")
+    parsed_dt = parse_datetime(str(raw_created_at)) if raw_created_at else None
+    if parsed_dt is None or parsed_dt.tzinfo is None:
+        return Response(
+            {"error": "invalid_timestamp"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    probability, model_version = ml.predict_return_risk(
+        email=str(data.get("email") or ""),
+        sku=str(data.get("sku") or ""),
+        extra_code=data.get("extraCode"),
+        channel=str(data.get("channel") or ""),
+        created_at=parsed_dt,
+    )
+    return Response(
+        {"probability": probability, "modelVersion": model_version},
+        status=status.HTTP_200_OK,
+    )
